@@ -1,0 +1,17 @@
+{
+  "name": "PassportPrint Pro",
+  "short_name": "PassportPrint",
+  "description": "Upload once, crop to passport or ID dimensions, fill A4 print sheets, and download exact-size PDFs locally.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#2563EB",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+/* Dedicated print-only layout styles (Spec page 8) */
+@media screen {
+  .print-only-sheet {
+    display: none;
+  }
+}
+
+@media print {
+  /* Hide all interface chrome during direct printing */
+  .no-print,
+  header,
+  nav,
+  footer,
+  dialog {
+    display: none !important;
+  }
+
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print-only-sheet {
+    display: block !important;
+  }
+
+  .print-page-sheet {
+    position: relative;
+    background: #ffffff;
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+    box-sizing: border-box;
+  }
+
+  .print-page-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}
