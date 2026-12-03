@@ -41,10 +41,11 @@ export function usePhotoExport() {
       layout: LayoutEngineResult;
       settings: PrintSheetSettings;
       processedDataUrl: string;
+      imageDataByKey?: Record<string, string>;
       paperId: string;
     }) =>
       runJob(async () => {
-        const { layout, settings, processedDataUrl, paperId } = params;
+        const { layout, settings, processedDataUrl, imageDataByKey, paperId } = params;
         if (!layout.valid) throw new Error(layout.error ?? 'Invalid sheet layout.');
 
         const pdf = await buildSheetPdfDocument({
@@ -52,7 +53,7 @@ export function usePhotoExport() {
           paperHeightMm: layout.paperHeightMm,
           pagesRequired: layout.pagesRequired,
           slots: layout.slots,
-          imageDataByKey: { default: processedDataUrl },
+          imageDataByKey: imageDataByKey ?? { default: processedDataUrl },
           borderStyle: settings.borderStyle,
           borderColor: settings.borderColor,
           borderThicknessMm: settings.borderThicknessMm,
@@ -75,11 +76,19 @@ export function usePhotoExport() {
       layout: LayoutEngineResult;
       settings: PrintSheetSettings;
       processedDataUrl: string;
+      imageDataByKey?: Record<string, string>;
       format: 'jpeg' | 'png';
       jpegQuality?: number;
     }) =>
       runJob(async () => {
-        const { layout, settings, processedDataUrl, format, jpegQuality = 0.95 } = params;
+        const {
+          layout,
+          settings,
+          processedDataUrl,
+          imageDataByKey,
+          format,
+          jpegQuality = 0.95,
+        } = params;
         if (!layout.valid) throw new Error(layout.error ?? 'Invalid sheet layout.');
 
         const result = await exportSheetImages({
@@ -88,7 +97,7 @@ export function usePhotoExport() {
           dpi: settings.dpi,
           pagesRequired: layout.pagesRequired,
           slots: layout.slots,
-          imageDataByKey: { default: processedDataUrl },
+          imageDataByKey: imageDataByKey ?? { default: processedDataUrl },
           borderStyle: settings.borderStyle,
           borderColor: settings.borderColor,
           borderThicknessMm: settings.borderThicknessMm,
@@ -174,10 +183,11 @@ export function usePhotoExport() {
       layout: LayoutEngineResult;
       settings: PrintSheetSettings;
       processedDataUrl: string;
+      imageDataByKey?: Record<string, string>;
       paperId: string;
     }) =>
       runJob(async () => {
-        const { layout, settings, processedDataUrl, paperId } = params;
+        const { layout, settings, processedDataUrl, imageDataByKey, paperId } = params;
         if (!layout.valid) throw new Error(layout.error ?? 'Invalid sheet layout.');
 
         const pdf = await buildSheetPdfDocument({
@@ -185,7 +195,7 @@ export function usePhotoExport() {
           paperHeightMm: layout.paperHeightMm,
           pagesRequired: layout.pagesRequired,
           slots: layout.slots,
-          imageDataByKey: { default: processedDataUrl },
+          imageDataByKey: imageDataByKey ?? { default: processedDataUrl },
           borderStyle: settings.borderStyle,
           borderColor: settings.borderColor,
           borderThicknessMm: settings.borderThicknessMm,
@@ -226,11 +236,19 @@ export function usePhotoExport() {
       layout: LayoutEngineResult;
       settings: PrintSheetSettings;
       processedDataUrl: string;
+      imageDataByKey?: Record<string, string>;
       format: 'jpeg' | 'png';
       jpegQuality?: number;
     }) =>
       runJob(async () => {
-        const { layout, settings, processedDataUrl, format, jpegQuality = 0.95 } = params;
+        const {
+          layout,
+          settings,
+          processedDataUrl,
+          imageDataByKey,
+          format,
+          jpegQuality = 0.95,
+        } = params;
         if (!layout.valid) throw new Error(layout.error ?? 'Invalid sheet layout.');
 
         const result = await exportSheetImages({
@@ -239,7 +257,7 @@ export function usePhotoExport() {
           dpi: settings.dpi,
           pagesRequired: layout.pagesRequired,
           slots: layout.slots,
-          imageDataByKey: { default: processedDataUrl },
+          imageDataByKey: imageDataByKey ?? { default: processedDataUrl },
           borderStyle: settings.borderStyle,
           borderColor: settings.borderColor,
           borderThicknessMm: settings.borderThicknessMm,

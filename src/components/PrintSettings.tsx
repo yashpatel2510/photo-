@@ -25,6 +25,7 @@ interface PrintSettingsProps {
   oppositeOrientationCapacity: number;
   unit: Unit;
   isOfficialMode: boolean;
+  simpleMode?: boolean;
 }
 
 const QUANTITY_CHIPS = [2, 4, 6, 8, 10, 12, 20, 30, 50, 100] as const;
@@ -79,6 +80,7 @@ export const PrintSettings: React.FC<PrintSettingsProps> = ({
   oppositeOrientationCapacity,
   unit,
   isOfficialMode,
+  simpleMode = false,
 }) => {
   const updateMargin = (side: 'top' | 'right' | 'bottom' | 'left', inputVal: number) => {
     const mm = Math.max(0, roundToDecimals(toMm(inputVal, unit), 2));
@@ -232,23 +234,26 @@ export const PrintSettings: React.FC<PrintSettingsProps> = ({
               ))}
               <option value="custom">Custom DPI</option>
             </select>
-            <input
-              type="number"
-              aria-label="Custom DPI value"
-              min={72}
-              max={1200}
-              value={settings.dpi}
-              onChange={(e) => {
-                const v = Math.max(72, Math.min(1200, Number(e.target.value) || 300));
-                onChange((p) => ({ ...p, dpi: v }));
-              }}
-              className="w-20 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs"
-            />
+            {!simpleMode && (
+              <input
+                type="number"
+                aria-label="Custom DPI value"
+                min={72}
+                max={1200}
+                value={settings.dpi}
+                onChange={(e) => {
+                  const v = Math.max(72, Math.min(1200, Number(e.target.value) || 300));
+                  onChange((p) => ({ ...p, dpi: v }));
+                }}
+                className="w-20 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs"
+              />
+            )}
           </div>
         </div>
       </SettingsAccordionSection>
 
       {/* 4. Margins & Gaps */}
+      {!simpleMode && (
       <SettingsAccordionSection
         title="4. Margins, Gaps & Grid"
         subtitle={`${settings.margins.preset} · ${settings.alignment}`}
@@ -449,6 +454,7 @@ export const PrintSettings: React.FC<PrintSettingsProps> = ({
           Allow rotated extra strip packing when space permits
         </label>
       </SettingsAccordionSection>
+      )}
 
       {/* 2. Quantities */}
       <SettingsAccordionSection
@@ -725,7 +731,7 @@ export const PrintSettings: React.FC<PrintSettingsProps> = ({
             </div>
           </div>
 
-          {settings.studioFrame.enabled && (
+          {!simpleMode && settings.studioFrame.enabled && (
             <div className="grid grid-cols-3 gap-1.5 pt-0.5">
               <div>
                 <label htmlFor="frame-margin-mm" className="block text-[10px] text-slate-500">

@@ -81,6 +81,19 @@ export const A4Preview: React.FC<A4PreviewProps> = ({
     [layout.slots, activePage]
   );
 
+  const hasNarrowEdgeRisk = useMemo(
+    () =>
+      layout.valid &&
+      pageSlots.some(
+        (s) =>
+          s.xMm < 4 - 1e-3 ||
+          s.yMm < 4 - 1e-3 ||
+          s.xMm + s.widthMm > layout.paperWidthMm - 4 + 1e-3 ||
+          s.yMm + s.heightMm > layout.paperHeightMm - 4 + 1e-3
+      ),
+    [layout.valid, layout.paperWidthMm, layout.paperHeightMm, pageSlots]
+  );
+
   // Responsive fit-page & fit-width calculation; falls back cleanly in test/SSR environments
   const pxPerMm = useMemo(() => {
     const rulerW = settings.showRulers ? 28 : 0;
@@ -125,6 +138,14 @@ export const A4Preview: React.FC<A4PreviewProps> = ({
           {layout.valid && (
             <span className="text-[11px] text-slate-600 dark:text-slate-400">
               {layout.cols} × {layout.rows} grid · {layout.totalCopies} total · {layout.unusedAreaPct}% unused
+            </span>
+          )}
+          {hasNarrowEdgeRisk && (
+            <span
+              title="Some photos sit closer than 4 mm to paper edges. Home inkjet printers may clip edges unless Borderless printing is enabled."
+              className="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300"
+            >
+              Edge &lt; 4 mm · Enable Borderless print
             </span>
           )}
         </div>
@@ -323,6 +344,22 @@ export const A4Preview: React.FC<A4PreviewProps> = ({
                   />
                 )}
 
+                {/* Screen-only 4 mm printer safe-zone warning guide when slots sit close to paper edge */}
+                {hasNarrowEdgeRisk &&
+                  layout.paperWidthMm > 12 &&
+                  layout.paperHeightMm > 12 && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute z-20 border border-dashed border-rose-400/70"
+                      style={{
+                        left: `${(4 / layout.paperWidthMm) * 100}%`,
+                        top: `${(4 / layout.paperHeightMm) * 100}%`,
+                        width: `${((layout.paperWidthMm - 8) / layout.paperWidthMm) * 100}%`,
+                        height: `${((layout.paperHeightMm - 8) / layout.paperHeightMm) * 100}%`,
+                      }}
+                    />
+                  )}
+
                 {/* SVG overlay for photo borders, corner crop marks, cutting lines & outer cutting borders */}
                 {(settings.cornerCropMarks ||
                   settings.cuttingLines !== 'none' ||
@@ -471,12 +508,27 @@ export const A4Preview: React.FC<A4PreviewProps> = ({
                   ))}
 
                 {/* Photo Slots */}
-                {pageSlots.map((s) => {
+                {pageSlots.map((s, slotIdx) => {
                   const key = s.customerId ?? 'default';
                   const src = imageDataByKey[key] ?? null;
                   const isOverlapping = overlappingSlotIds?.has(s.id);
                   const isSelected = selectedSlotId === s.id;
                   const canDrag = Boolean(onSlotMoveMm && !s.locked);
+                  const canTapToSkip =
+                    activePage === 0 && Boolean(onSkipFirstSlotsChange) && !onSelectSlot;
+                  const skippedBefore = layout.skippedSlots?.length ?? 0;
+                  const skipTargetCount = Math.min(
+                    Math.max(0, layout.capacityPerPage - 1),
+                    skippedBefore + slotIdx + 1
+                  );
+                  const handleSlotTap = () => {
+                    if (canTapToSkip && onSkipFirstSlotsChange && skipTargetCount > skippedBefore) {
+                      onSkipFirstSlotsChange(skipTargetCount);
+                    }
+                  };
+                  const tapTitle = canTapToSkip
+                    ? `Tap to skip first ${skipTargetCount} slot${skipTargetCount > 1 ? 's' : ''} (reuse half-used paper)`
+                    : undefined;
                   const geom = computeFramedSlotGeometry(s, settings.studioFrame);
 
                   const startDrag = (e: React.PointerEvent) => {
@@ -503,6 +555,8 @@ export const A4Preview: React.FC<A4PreviewProps> = ({
                       <div
                         key={s.id}
                         onPointerDown={startDrag}
+                        onClick={handleSlotTap}
+                        title={tapTitle}
                         style={{
                           position: 'absolute',
                           left: `${(s.xMm / layout.paperWidthMm) * 100}%`,
@@ -511,7 +565,7 @@ export const A4Preview: React.FC<A4PreviewProps> = ({
                           height: `${(s.heightMm / layout.paperHeightMm) * 100}%`,
                           boxSizing: 'border-box',
                           backgroundColor: '#FFFFFF',
-                          cursor: canDrag ? 'grab' : undefined,
+                          cursor: canDrag ? 'grab' : canTapToSkip ? 'pointer' : undefined,
                           outline: isSelected ? '2px solid #2563EB' : undefined,
                           border: isOverlapping ? '2px solid #DC2626' : undefined,
                         }}
@@ -567,6 +621,8 @@ export const A4Preview: React.FC<A4PreviewProps> = ({
                     <div
                       key={s.id}
                       onPointerDown={startDrag}
+                      onClick={handleSlotTap}
+                      title={tapTitle}
                       style={{
                         position: 'absolute',
                         left: `${(s.xMm / layout.paperWidthMm) * 100}%`,
@@ -574,7 +630,7 @@ export const A4Preview: React.FC<A4PreviewProps> = ({
                         width: `${(s.widthMm / layout.paperWidthMm) * 100}%`,
                         height: `${(s.heightMm / layout.paperHeightMm) * 100}%`,
                         boxSizing: 'border-box',
-                        cursor: canDrag ? 'grab' : undefined,
+                        cursor: canDrag ? 'grab' : canTapToSkip ? 'pointer' : undefined,
                         outline: isSelected ? '2px solid #2563EB' : undefined,
                         border:
                           isOverlapping
@@ -626,8 +682,11 @@ export const A4Preview: React.FC<A4PreviewProps> = ({
               </div>
             </div>
 
-            <p className="mt-2 text-[11px] text-slate-600 dark:text-slate-400">
+            <p className="mt-2 text-center text-[11px] text-slate-600 dark:text-slate-400">
               {layout.paperWidthMm} × {layout.paperHeightMm} mm · Zoom does not affect export geometry
+              {activePage === 0 && onSkipFirstSlotsChange && !onSelectSlot
+                ? ' · Tap any Page 1 spot to skip used paper'
+                : ''}
             </p>
           </div>
         )}

@@ -158,4 +158,50 @@ describe('PDF Generator — Page Boxes & Multi-page Output', () => {
     });
     expect(pdf.getNumberOfPages()).toBe(1);
   });
+
+  it('places 3 different people on 1 A4 page (10 + 10 + 10 = 30 photos) and outputs 1-page PDF', async () => {
+    const layout = calculatePrintLayout({
+      paperWidthMm: 210,
+      paperHeightMm: 297,
+      orientation: 'portrait',
+      photoWidthMm: 35,
+      photoHeightMm: 45,
+      margins: createMarginsFromPreset('standard'),
+      gapXMm: 2,
+      gapYMm: 2,
+      alignment: 'center',
+      quantityMode: 'fill-page',
+      requestedCopies: 30,
+    });
+
+    expect(layout.valid).toBe(true);
+    expect(layout.pagesRequired).toBe(1);
+    expect(layout.slots).toHaveLength(30);
+
+    const assignedSlots = layout.slots.map((s, idx) => ({
+      ...s,
+      customerId: idx < 10 ? 'default' : idx < 20 ? 'person-2' : 'person-3',
+    }));
+
+    expect(assignedSlots.filter((s) => s.customerId === 'default')).toHaveLength(10);
+    expect(assignedSlots.filter((s) => s.customerId === 'person-2')).toHaveLength(10);
+    expect(assignedSlots.filter((s) => s.customerId === 'person-3')).toHaveLength(10);
+
+    const pdf = await buildSheetPdfDocument({
+      paperWidthMm: layout.paperWidthMm,
+      paperHeightMm: layout.paperHeightMm,
+      pagesRequired: layout.pagesRequired,
+      slots: assignedSlots,
+      imageDataByKey: {},
+      borderStyle: 'none',
+      borderColor: '#0F172A',
+      borderThicknessMm: 0.15,
+      cuttingLines: 'dashed',
+      cornerCropMarks: true,
+    });
+
+    expect(pdf.getNumberOfPages()).toBe(1);
+    expect(pdf.internal.pageSize.getWidth()).toBeCloseTo(210, 1);
+    expect(pdf.internal.pageSize.getHeight()).toBeCloseTo(297, 1);
+  });
 });

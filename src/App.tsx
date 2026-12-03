@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   Globe,
   Menu,
@@ -12,13 +12,28 @@ import { usePreferences } from './hooks/usePreferences';
 import { TRANSLATIONS } from './locales/translations';
 import type { LanguageCode, PageRoute } from './types';
 import { PhotoMaker } from './pages/PhotoMaker';
-import { PrintStudio } from './pages/PrintStudio';
-import { DigitalResizer } from './pages/DigitalResizer';
-import { SizeGuide } from './pages/SizeGuide';
-import { HowToUse } from './pages/HowToUse';
-import { SettingsPage } from './pages/SettingsPage';
-import { PrivacyTerms } from './pages/PrivacyTerms';
-import { Home } from './pages/Home';
+
+const PrintStudio = lazy(() =>
+  import('./pages/PrintStudio').then((m) => ({ default: m.PrintStudio }))
+);
+const DigitalResizer = lazy(() =>
+  import('./pages/DigitalResizer').then((m) => ({ default: m.DigitalResizer }))
+);
+const SizeGuide = lazy(() =>
+  import('./pages/SizeGuide').then((m) => ({ default: m.SizeGuide }))
+);
+const HowToUse = lazy(() =>
+  import('./pages/HowToUse').then((m) => ({ default: m.HowToUse }))
+);
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+const PrivacyTerms = lazy(() =>
+  import('./pages/PrivacyTerms').then((m) => ({ default: m.PrivacyTerms }))
+);
+const Home = lazy(() =>
+  import('./pages/Home').then((m) => ({ default: m.Home }))
+);
 
 const PAGE_TITLES: Record<PageRoute, string> = {
   home: 'PassportPrint Pro — Upload Once. Print Multiple.',
@@ -228,28 +243,37 @@ export function App() {
         tabIndex={-1}
         className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-4 sm:px-4"
       >
-        {route === 'home' && <Home onNavigate={setRoute} />}
-        {route === 'photo-maker' && (
+        {route === 'photo-maker' ? (
           <PhotoMaker
             preferences={preferences}
             onUpdatePreferences={updatePreferences}
           />
+        ) : (
+          <Suspense
+            fallback={
+              <div className="flex min-h-[240px] items-center justify-center rounded-2xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-xs font-medium text-slate-500">
+                Loading workspace…
+              </div>
+            }
+          >
+            {route === 'home' && <Home onNavigate={setRoute} />}
+            {route === 'print-studio' && <PrintStudio preferences={preferences} />}
+            {route === 'digital-resizer' && <DigitalResizer />}
+            {route === 'size-guide' && (
+              <SizeGuide onLaunchEditor={() => setRoute('photo-maker')} />
+            )}
+            {route === 'how-to-use' && <HowToUse language={preferences.language} />}
+            {route === 'settings' && (
+              <SettingsPage
+                preferences={preferences}
+                onUpdate={updatePreferences}
+                onReset={resetPreferences}
+              />
+            )}
+            {route === 'privacy' && <PrivacyTerms section="privacy" />}
+            {route === 'terms' && <PrivacyTerms section="terms" />}
+          </Suspense>
         )}
-        {route === 'print-studio' && <PrintStudio preferences={preferences} />}
-        {route === 'digital-resizer' && <DigitalResizer />}
-        {route === 'size-guide' && (
-          <SizeGuide onLaunchEditor={() => setRoute('photo-maker')} />
-        )}
-        {route === 'how-to-use' && <HowToUse language={preferences.language} />}
-        {route === 'settings' && (
-          <SettingsPage
-            preferences={preferences}
-            onUpdate={updatePreferences}
-            onReset={resetPreferences}
-          />
-        )}
-        {route === 'privacy' && <PrivacyTerms section="privacy" />}
-        {route === 'terms' && <PrivacyTerms section="terms" />}
       </main>
 
       {/* Footer */}

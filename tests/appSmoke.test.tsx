@@ -35,25 +35,31 @@ describe('PassportPrint Pro UI Smoke & Mode Checks', () => {
     ).toBeInTheDocument();
   });
 
-  it('navigates between Digital Resizer (Photo & Signature), Size Guide, Print Studio, and Settings', () => {
+  it('navigates between Digital Resizer (Photo & Signature), Size Guide, Print Studio, and Settings', async () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Digital Resizer' }));
-    expect(screen.getByText(/Digital Photo & Signature Resizer/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Digital Photo & Signature Resizer/i)
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Signature Scanner/i }));
     expect(screen.getByText(/Whiten Paper & Boost Pen Ink/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Print Studio' }));
-    expect(screen.getByRole('button', { name: /4R Split \(4 \+ 4\)/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /4R Split \(4 \+ 4\)/i })
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Size Guide' }));
     expect(
-      screen.getByText(/Passport & ID Photo Size Guide & Official Reference Register/i)
+      await screen.findByText(
+        /Passport & ID Photo Size Guide & Official Reference Register/i
+      )
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(screen.getByText(/Preferences & Defaults/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Preferences & Defaults/i)).toBeInTheDocument();
   });
 
   it('toggles Studio Photo Frame & Cut Border with top-left print code', () => {
@@ -160,5 +166,32 @@ describe('PassportPrint Pro UI Smoke & Mode Checks', () => {
 
     Object.defineProperty(navigator, 'share', { value: originalShare, configurable: true });
     Object.defineProperty(navigator, 'canShare', { value: originalCanShare, configurable: true });
+  });
+
+  it('toggles Simple View / Pro View, supports tap-to-skip preview slots, and warns on borderless <4mm edges', () => {
+    render(<App />);
+
+    // Pro View shows Margins, Gaps & Grid; Simple View hides advanced controls
+    expect(screen.getByText(/4\. Margins, Gaps & Grid/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Simple View' }));
+    expect(screen.queryByText(/4\. Margins, Gaps & Grid/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pro View' }));
+    expect(screen.getByText(/4\. Margins, Gaps & Grid/i)).toBeInTheDocument();
+
+    // Tap-to-skip on active Page 1 slot #4 marks first 4 slots skipped
+    const activeSlots = screen.getAllByTitle(/Tap to skip first \d+ slot/i);
+    expect(activeSlots.length).toBeGreaterThan(5);
+    fireEvent.click(activeSlots[3]);
+    expect(screen.getAllByText('Skipped')).toHaveLength(4);
+
+    // Multi-person panel renders directly in Photo Maker with direct browse button
+    expect(screen.getByText(/2–4 People on 1 A4 \/ Sheet/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /\+ Add Person 2 \(Browse\)/i })
+    ).toBeInTheDocument();
+
+    // Applying borderless recipe triggers <4mm printer safe-zone warning
+    fireEvent.click(screen.getByRole('button', { name: /4R · 6-up \(2×2 in\)/i }));
+    expect(screen.getByText(/Edge < 4 mm/i)).toBeInTheDocument();
   });
 });

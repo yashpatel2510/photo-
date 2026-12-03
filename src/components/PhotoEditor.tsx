@@ -11,6 +11,7 @@ import {
   Sliders,
   Sparkles,
   Undo2,
+  Wand2,
 } from 'lucide-react';
 import type {
   BackgroundSettings,
@@ -27,6 +28,7 @@ import type {
   WorkspaceMode,
 } from '../types';
 import { DEFAULT_ADJUSTMENTS } from '../utils/imageProcessor';
+import { computeAutoLightingFromImageUrl } from '../utils/imageEffects';
 import { PhotoUploader } from './PhotoUploader';
 import { FaceGuidesControls, FaceGuidesOverlay } from './FaceGuides';
 import { BackgroundEditor } from './BackgroundEditor';
@@ -68,6 +70,7 @@ interface PhotoEditorProps {
   onCommitSnapshot: () => void;
   manualMaskCanvasRef: React.MutableRefObject<HTMLCanvasElement | null>;
   onMaskUpdated: () => void;
+  simpleMode?: boolean;
   labels: {
     uploadTitle: string;
     uploadHint: string;
@@ -125,6 +128,7 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({
   onCommitSnapshot,
   manualMaskCanvasRef,
   onMaskUpdated,
+  simpleMode = false,
   labels,
 }) => {
   const [activeTab, setActiveTab] = useState<'crop' | 'adjust' | 'background' | 'checks'>('crop');
@@ -140,6 +144,15 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({
       return { ...prev, rotation90: nextRot };
     });
     setTimeout(onCommitSnapshot, 0);
+  };
+
+  const applyAutoLighting = () => {
+    if (!sourceMeta || !allowEdits) return;
+    void computeAutoLightingFromImageUrl(sourceMeta.objectUrl).then((recommended) => {
+      setAdjustments(recommended);
+      setAlignNotice('Applied 1-tap Auto Studio Lighting (exposure & warm tint balanced).');
+      setTimeout(onCommitSnapshot, 0);
+    });
   };
 
   return (
@@ -278,6 +291,16 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({
                 <ScanLine className="h-3.5 w-3.5 shrink-0 text-[#2563EB]" aria-hidden="true" />
                 Deskew
               </button>
+              {allowEdits && (
+                <button
+                  type="button"
+                  onClick={applyAutoLighting}
+                  className="inline-flex min-h-[32px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+                >
+                  <Wand2 className="h-3.5 w-3.5 shrink-0 text-[#2563EB]" aria-hidden="true" />
+                  Auto Light
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setShowBeforeAfter(!showBeforeAfter)}
@@ -394,63 +417,71 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({
                     </button>
                   </div>
                 </div>
-                <div>
-                  <label htmlFor="crop-fine-rot" className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                    Fine Rotation ({transform.fineRotation.toFixed(1)}°)
-                  </label>
-                  <input
-                    id="crop-fine-rot"
-                    type="range"
-                    min={-45}
-                    max={45}
-                    step={0.5}
-                    value={transform.fineRotation}
-                    onChange={(e) =>
-                      setTransform((p) => ({
-                        ...p,
-                        fineRotation: Number(e.target.value),
-                      }))
-                    }
-                    className="w-full accent-[#2563EB]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="crop-offset-x" className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                    Horizontal Offset (px)
-                  </label>
-                  <input
-                    id="crop-offset-x"
-                    type="number"
-                    step={2}
-                    value={Math.round(transform.crop.x)}
-                    onChange={(e) =>
-                      setTransform((p) => ({
-                        ...p,
-                        crop: { ...p.crop, x: Number(e.target.value) || 0 },
-                      }))
-                    }
-                    className="mt-0.5 w-full rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="crop-offset-y" className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                    Vertical Offset (px)
-                  </label>
-                  <input
-                    id="crop-offset-y"
-                    type="number"
-                    step={2}
-                    value={Math.round(transform.crop.y)}
-                    onChange={(e) =>
-                      setTransform((p) => ({
-                        ...p,
-                        crop: { ...p.crop, y: Number(e.target.value) || 0 },
-                      }))
-                    }
-                    className="mt-0.5 w-full rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs"
-                  />
-                </div>
+                {!simpleMode && (
+                  <>
+                    <div>
+                      <label htmlFor="crop-fine-rot" className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        Fine Rotation ({transform.fineRotation.toFixed(1)}°)
+                      </label>
+                      <input
+                        id="crop-fine-rot"
+                        type="range"
+                        min={-45}
+                        max={45}
+                        step={0.5}
+                        value={transform.fineRotation}
+                        onChange={(e) =>
+                          setTransform((p) => ({
+                            ...p,
+                            fineRotation: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full accent-[#2563EB]"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="crop-offset-x" className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        Horizontal Offset (px)
+                      </label>
+                      <input
+                        id="crop-offset-x"
+                        type="number"
+                        step={2}
+                        value={Math.round(transform.crop.x)}
+                        onChange={(e) =>
+                          setTransform((p) => ({
+                            ...p,
+                            crop: { ...p.crop, x: Number(e.target.value) || 0 },
+                          }))
+                        }
+                        className="mt-0.5 w-full rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="crop-offset-y" className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        Vertical Offset (px)
+                      </label>
+                      <input
+                        id="crop-offset-y"
+                        type="number"
+                        step={2}
+                        value={Math.round(transform.crop.y)}
+                        onChange={(e) =>
+                          setTransform((p) => ({
+                            ...p,
+                            crop: { ...p.crop, y: Number(e.target.value) || 0 },
+                          }))
+                        }
+                        className="mt-0.5 w-full rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs"
+                      />
+                    </div>
+                  </>
+                )}
               </div>
+
+              <p className="hidden lg:block text-[10px] text-slate-500 dark:text-slate-400">
+                Shortcuts: Arrow keys nudge framing · Ctrl/Cmd+Z undo · Ctrl/Cmd+P print
+              </p>
 
               <FaceGuidesControls
                 guides={faceGuides}
@@ -468,17 +499,27 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({
                 </p>
               ) : (
                 <>
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">
                       Studio Colour & Exposure
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setAdjustments(DEFAULT_ADJUSTMENTS)}
-                      className="text-[11px] font-medium text-[#2563EB] hover:underline"
-                    >
-                      Reset Adjustments
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={applyAutoLighting}
+                        className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-[#2563EB] hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"
+                      >
+                        <Wand2 className="h-3 w-3" aria-hidden="true" />
+                        Auto Lighting
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAdjustments(DEFAULT_ADJUSTMENTS)}
+                        className="text-[11px] font-medium text-[#2563EB] hover:underline"
+                      >
+                        Reset
+                      </button>
+                    </div>
                   </div>
                   {(
                     [

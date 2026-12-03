@@ -1,4 +1,4 @@
-import type { NameDateStripSettings } from '../types';
+import type { ImageAdjustments, NameDateStripSettings } from '../types';
 
 /**
  * Estimates bright background highlight from outer perimeter pixels and neutralizes
@@ -160,4 +160,132 @@ export function drawNameDateStripOnCanvas(
     ctx.font = `700 ${fontSize}px Inter, system-ui, sans-serif`;
     ctx.fillText(line, canvas.width / 2, barY + barH * 0.52, maxTextW);
   }
+}
+
+/**
+ * Analyzes sampled image pixels and recommends studio passport lighting adjustments
+ * (gentle exposure lift, warm indoor cast neutralization, and clean paper balance).
+ */
+export function computeAutoLightingFromImageData(
+  imageData: ImageData
+): ImageAdjustments {
+  const { data } = imageData;
+  if (data.length < 4) {
+    return {
+      brightness: 6,
+      contrast: 8,
+      exposure: 8,
+      saturation: 2,
+      temperature: -6,
+      sharpness: 18,
+      grayscale: false,
+      whitenPaper: true,
+    };
+  }
+
+  let totalR = 0;
+  let totalG = 0;
+  let totalB = 0;
+  let totalLuma = 0;
+  let minLuma = 255;
+  let maxLuma = 0;
+  let count = 0;
+
+  for (let i = 0; i < data.length; i += 16) {
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+    totalR += r;
+    totalG += g;
+    totalB += b;
+    totalLuma += luma;
+    if (luma < minLuma) minLuma = luma;
+    if (luma > maxLuma) maxLuma = luma;
+    count++;
+  }
+
+  if (count === 0) {
+    return {
+      brightness: 6,
+      contrast: 8,
+      exposure: 6,
+      saturation: 0,
+      temperature: -4,
+      sharpness: 18,
+      grayscale: false,
+      whitenPaper: true,
+    };
+  }
+
+  const meanLuma = totalLuma / count;
+  const meanR = totalR / count;
+  const meanB = totalB / count;
+  const spread = maxLuma - minLuma;
+
+  const targetLuma = 152;
+  const lumaDeficit = targetLuma - meanLuma;
+  const exposure = Math.max(-15, Math.min(24, Math.round(lumaDeficit * 0.25)));
+  const brightness = Math.max(-12, Math.min(18, Math.round(lumaDeficit * 0.14)));
+  const contrast = spread < 150 ? Math.min(16, Math.round((155 - spread) * 0.12)) : 6;
+  const warmBias = meanR - meanB;
+  const temperature = warmBias > 8 ? Math.max(-22, Math.round(-(warmBias - 6) * 0.35)) : 0;
+
+  return {
+    brightness,
+    contrast,
+    exposure,
+    saturation: 3,
+    temperature,
+    sharpness: 20,
+    grayscale: false,
+    whitenPaper: true,
+  };
+}
+
+export function computeAutoLightingFromImageUrl(
+  imageUrl: string
+): Promise<ImageAdjustments> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const size = 96;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(computeAutoLightingFromImageData(new ImageData(1, 1)));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, size, size);
+        const imgData = ctx.getImageData(0, 0, size, size);
+        resolve(computeAutoLightingFromImageData(imgData));
+      } catch {
+        resolve({
+          brightness: 6,
+          contrast: 8,
+          exposure: 8,
+          saturation: 2,
+          temperature: -6,
+          sharpness: 18,
+          grayscale: false,
+          whitenPaper: true,
+        });
+      }
+    };
+    img.onerror = () =>
+      resolve({
+        brightness: 6,
+        contrast: 8,
+        exposure: 8,
+        saturation: 2,
+        temperature: -6,
+        sharpness: 18,
+        grayscale: false,
+        whitenPaper: true,
+      });
+    img.src = imageUrl;
+  });
 }

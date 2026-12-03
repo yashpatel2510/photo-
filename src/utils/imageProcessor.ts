@@ -10,6 +10,7 @@ import {
   applyPaperWhitenToImageData,
   drawNameDateStripOnCanvas,
 } from './imageEffects';
+import { validateAndDecodeImageFile } from './fileValidator';
 
 export const DEFAULT_ADJUSTMENTS: ImageAdjustments = {
   brightness: 0,
@@ -272,4 +273,55 @@ export async function renderCroppedPhotoCanvas(params: {
     croppedWidthPx: srcW,
     croppedHeightPx: srcH,
   };
+}
+
+/**
+ * Decodes an uploaded image file (including HEIC/EXIF) and produces a lossless center-cropped
+ * PNG data URL at the exact requested passport aspect ratio for multi-person sheets.
+ */
+export async function cropImageFileCenterAspect(
+  file: File,
+  targetAspect: number
+): Promise<
+  | { ok: true; dataUrl: string; label: string; width: number; height: number }
+  | { ok: false; error: string }
+> {
+  const decoded = await validateAndDecodeImageFile(file);
+  if (!decoded.ok) {
+    return { ok: false, error: decoded.error };
+  }
+
+  try {
+    const img = await loadImageElement(decoded.meta.objectUrl);
+    const natW = Math.max(1, img.naturalWidth);
+    const natH = Math.max(1, img.naturalHeight);
+    const srcAspect = natW / natH;
+
+    let sx = 0;
+    let sy = 0;
+    let sw = natW;
+    let sh = natH;
+    if (srcAspect > targetAspect) {
+      sw = Math.max(1, Math.round(natH * targetAspect));
+      sx = Math.round((natW - sw) / 2);
+    } else {
+      sh = Math.max(1, Math.round(natW / targetAspect));
+      sy = Math.round((natH - sh) / 2);
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = sw;
+    canvas.height = sh;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return { ok: false, error: 'Canvas context unavailable.' };
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+    const dataUrl = canvas.toDataURL('image/png');
+    const label =
+      decoded.meta.fileName.replace(/\.[^.]+$/, '').slice(0, 22) || 'Person';
+    return { ok: true, dataUrl, label, width: sw, height: sh };
+  } finally {
+    URL.revokeObjectURL(decoded.meta.objectUrl);
+  }
 }

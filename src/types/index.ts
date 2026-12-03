@@ -362,3 +362,25 @@ export interface UserPreferences {
   language: LanguageCode;
   calibration: CalibrationPreference;
 }
+
+export interface SheetPersonEntry {
+  id: string;
+  label: string;
+  dataUrl: string;
+  copies: number;
+}
+
+export interface RecentSavedJob {
+  id: string;
+  savedAt: number;
+  label: string;
+  fileName: string;
+  presetId: string;
+  paperId: string;
+  jobCode: string;
+  widthMm: number;
+  heightMm: number;
+  croppedWidthPx: number;
+  croppedHeightPx: number;
+  dataUrl: string;
+}

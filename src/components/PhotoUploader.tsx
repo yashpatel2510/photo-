@@ -36,6 +36,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
 
   const [isDragging, setIsDragging] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
 
   // Global clipboard paste support
   useEffect(() => {
@@ -70,16 +71,19 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
     return () => stopCameraStream();
   }, []);
 
-  const openCamera = async () => {
+  const openCamera = async (nextFacing: 'user' | 'environment' = facingMode) => {
     setCameraError(null);
-    cameraDialogRef.current?.showModal();
+    stopCameraStream();
+    if (!cameraDialogRef.current?.open) {
+      cameraDialogRef.current?.showModal();
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setCameraError('Camera capture is not supported in this browser or context (HTTPS required).');
       return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1440 } },
+        video: { facingMode: nextFacing, width: { ideal: 1920 }, height: { ideal: 1440 } },
         audio: false,
       });
       streamRef.current = stream;
@@ -278,33 +282,75 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
                 muted
                 className="aspect-[4/3] w-full object-cover"
               />
-              {/* Simple framing guide */}
-              <div
+              {/* Passport head, eyes & shoulders silhouette framing guide */}
+              <svg
+                viewBox="0 0 400 300"
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                className="pointer-events-none absolute inset-0 h-full w-full"
               >
-                <div className="h-3/5 w-2/5 rounded-full border-2 border-dashed border-white/70" />
-              </div>
+                {/* Head oval */}
+                <ellipse
+                  cx="200"
+                  cy="128"
+                  rx="58"
+                  ry="74"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.85)"
+                  strokeWidth="2"
+                  strokeDasharray="6 4"
+                />
+                {/* Shoulders arc */}
+                <path
+                  d="M 92 298 C 98 236, 148 220, 200 220 C 252 220, 302 236, 308 298"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.72)"
+                  strokeWidth="2"
+                  strokeDasharray="6 4"
+                />
+                {/* Crown & eye alignment lines */}
+                <line x1="120" y1="54" x2="280" y2="54" stroke="#60A5FA" strokeWidth="1.2" strokeDasharray="4 4" />
+                <line x1="120" y1="122" x2="280" y2="122" stroke="#34D399" strokeWidth="1.2" strokeDasharray="4 4" />
+                <text x="200" y="47" textAnchor="middle" fill="#E0F2FE" fontSize="11" fontWeight="600">
+                  Head Top
+                </text>
+                <text x="315" y="125" fill="#A7F3D0" fontSize="10" fontWeight="600">
+                  Eyes
+                </text>
+              </svg>
             </div>
           )}
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
-              onClick={closeCamera}
-              className="rounded-lg border border-[#E2E8F0] dark:border-slate-700 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200"
+              onClick={() => {
+                const next = facingMode === 'user' ? 'environment' : 'user';
+                setFacingMode(next);
+                void openCamera(next);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] dark:border-slate-700 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
-              Cancel
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Switch Camera ({facingMode === 'user' ? 'Front' : 'Back'})
             </button>
-            {!cameraError && (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                autoFocus
-                onClick={captureFromCamera}
-                className="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                onClick={closeCamera}
+                className="rounded-lg border border-[#E2E8F0] dark:border-slate-700 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200"
               >
-                Capture Photo
+                Cancel
               </button>
-            )}
+              {!cameraError && (
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={captureFromCamera}
+                  className="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                >
+                  Capture Photo
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </dialog>
